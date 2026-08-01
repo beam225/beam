@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมจับคู่ภาพฝึกความจำ</title>
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --primary-hover: #45a049;
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --card-bg: #fff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Sarabun', Tahoma, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .screen {
+            display: none;
+            background: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1, h2 {
+            margin-bottom: 20px;
+            color: var(--primary);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            margin: 10px 5px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button.btn-secondary {
+            background-color: #607D8B;
+        }
+        button.btn-secondary:hover {
+            background-color: #455A64;
+        }
+
+        button.btn-danger {
+            background-color: #f44336;
+        }
+
+        /* Modal สำหรับใส่รหัสผ่านครู (รองรับ iPhone) */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 350px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .modal-content input {
+            margin-bottom: 15px;
+        }
+
+        /* Game Board */
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+
+        /* Responsive สำหรับมือถือ */
+        @media (max-width: 500px) {
+            .board {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .card {
+            background-color: var(--primary);
+            border-radius: 8px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.4s;
+        }
+
+        .card.flipped, .card.matched {
+            transform: rotateY(180deg);
+            cursor: default;
+        }
+
+        .card .front, .card .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 8px;
+        }
+
+        .card .front {
+            background-color: var(--primary);
+            color: white;
+            font-size: 24px;
+        }
+        .card .front::after {
+            content: "?";
+        }
+
+        .card .back {
+            background-color: white;
+            transform: rotateY(180deg);
+            border: 2px solid var(--primary);
+        }
+
+        /* Teacher Table */
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: var(--primary);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" class="screen active">
+        <h1>🧠 เกมจับคู่ภาพฝึกความจำ</h1>
+        <p>ทดสอบความจำของคุณภายในเวลา 1 นาที!</p><br>
+        <button onclick="showScreen('register-screen')">เริ่มเล่นเกม</button>
+        <button class="btn-secondary" onclick="openTeacherModal()">สำหรับคุณครู</button>
+    </div>
+
+    <!-- Modal กรอกรหัสผ่านคุณครู (แก้ปัญหาบน iPhone) -->
+    <div id="teacher-modal" class="modal">
+        <div class="modal-content">
+            <h3>🔐 เข้าสู่ระบบคุณครู</h3>
+            <p style="font-size: 14px; color: #666; margin-bottom: 10px;">กรุณาใส่รหัสผ่าน (555)</p>
+            <input type="password" id="teacher-pass" placeholder="รหัสผ่าน">
+            <button onclick="verifyTeacherPass()">ยืนยัน</button>
+            <button class="btn-secondary" onclick="closeTeacherModal()">ยกเลิก</button>
+        </div>
+    </div>
+
+    <div id="register-screen" class="screen">
+        <h2>📝 ลงทะเบียนและเลือกหมวดหมู่</h2>
+        <form id="register-form" onsubmit="handleRegister(event)">
+            <input type="text" id="fname" placeholder="ชื่อจริง" required>
+            <input type="text" id="lname" placeholder="นามสกุล" required>
+            <input type="text" id="classroom" placeholder="ชั้น / ห้อง (เช่น ม.1/1)" required>
+            <input type="number" id="stdNumber" placeholder="เลขที่" required>
+            <select id="category" required>
+                <option value="" disabled selected>-- เลือกหมวดหมู่ภาพ --</option>
+                <option value="animals">🐶 สัตว์โลกน่ารัก</option>
+                <option value="fruits">🍎 ผลไม้แสนอร่อย</option>
+                <option value="vehicles">🚗 ยานพาหนะ</option>
+                <option value="foods">🍕 อาหารและเครื่องดื่ม</option>
+                <option value="space">🚀 อวกาศและดวงดาว</option>
+                <option value="nature">🌸 ธรรมชาติและดอกไม้</option>
+                <option value="sports">⚽ กีฬาและสันทนาการ</option>
+                <option value="music">🎵 ดนตรีและศิลปะ</option>
+                <option value="weather">☀️ สภาพอากาศและฤดูกาล</option>
+            </select>
+            <button type="submit">ยืนยันและเข้าสู่เกม</button>
+            <button type="button" class="btn-secondary" onclick="showScreen('start-screen')">กลับ</button>
+        </form>
+    </div>
+
+    <div id="game-screen" class="screen" style="max-width: 800px;">
+        <div class="game-header">
+            <div>ผู้เล่น: <span id="display-name"></span></div>
+            <div>เวลา: <span id="time">60</span> วินาที</div>
+            <div>คะแนน: <span id="score">0</span>/10</div>
+        </div>
+        <div class="board" id="game-board"></div>
+    </div>
+
+    <div id="end-screen" class="screen">
+        <h1 id="end-title">หมดเวลา!</h1>
+        <h2>คะแนนของคุณ: <span id="final-score">0</span>/10</h2>
+        <p id="end-message"></p><br>
+        <button onclick="showScreen('start-screen')">กลับหน้าหลัก</button>
+    </div>
+
+    <div id="teacher-screen" class="screen" style="max-width: 850px;">
+        <h2>📊 ข้อมูลการเล่นของนักเรียน</h2>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ชื่อ-สกุล</th>
+                        <th>ชั้น/ห้อง</th>
+                        <th>เลขที่</th>
+                        <th>หมวดหมู่</th>
+                        <th>คะแนน</th>
+                        <th>วันที่เล่น</th>
+                    </tr>
+                </thead>
+                <tbody id="student-data">
+                </tbody>
+            </table>
+        </div>
+        <br>
+        <button onclick="showScreen('start-screen')">กลับหน้าหลัก</button>
+        <button class="btn-danger" onclick="clearData()">ลบข้อมูลทั้งหมด</button>
+    </div>
+
+    <script>
+        // ข้อมูลหมวดหมู่ภาพต่างๆ
+        const categories = {
+            animals: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯'],
+            fruits: ['🍎', '🍌', '🍇', '🍉', '🍓', '🍑', '🍍', '🥝', '🍒', '🍋'],
+            vehicles: ['🚗', '🚕', '🚌', '🚎', '🏎️', '🚓', '🚑', '🚒', '🚐', '🚚'],
+            foods: ['🍕', '🍔', '🍟', '🌭', '🍿', '🥪', '🌮', '🍣', '🍩', '🍪'],
+            space: ['🚀', '🛸', '🛰️', '🌍', '🪐', '⭐', '🌙', '☀️', '☄️', '👨‍🚀'],
+            nature: ['🌸', '🌻', '🌹', '🌷', '🌵', '🌴', '🌲', '🍄', '🍁', '🍀'],
+            sports: ['⚽', '🏀', '🏈', '⚾', '🎾', '🏐', '🏉', '🏓', '🏸', '🥊'],
+            music: ['🎵', '🎶', '🎤', '🎧', '🎸', '🎹', '🎷', '🎺', '🎻', '🎨'],
+            weather: ['☀️', '☁️', '⛈️', '🌧️', '❄️', '🌪️', '🌈', '⚡', '☂️', '⛄']
+        };
+
+        const categoryNames = {
+            animals: 'สัตว์โลกน่ารัก 🐶',
+            fruits: 'ผลไม้แสนอร่อย 🍎',
+            vehicles: 'ยานพาหนะ 🚗',
+            foods: 'อาหารและเครื่องดื่ม 🍕',
+            space: 'อวกาศและดวงดาว 🚀',
+            nature: 'ธรรมชาติและดอกไม้ 🌸',
+            sports: 'กีฬาและสันทนาการ ⚽',
+            music: 'ดนตรีและศิลปะ 🎵',
+            weather: 'สภาพอากาศและฤดูกาล ☀️'
+        };
+
+        let cards = [];
+        let flippedCards = [];
+        let matchedCount = 0;
+        let timer;
+        let timeLeft = 60;
+        let currentStudent = {};
+
+        // ฟังก์ชันสลับหน้าจอ
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // จัดการ Modal สำหรับคุณครู (รองรับ iPhone)
+        function openTeacherModal() {
+            document.getElementById('teacher-pass').value = '';
+            document.getElementById('teacher-modal').classList.add('active');
+        }
+
+        function closeTeacherModal() {
+            document.getElementById('teacher-modal').classList.remove('active');
+        }
+
+        function verifyTeacherPass() {
+            const pass = document.getElementById('teacher-pass').value;
+            if (pass === "555") {
+                closeTeacherModal();
+                loadTeacherData();
+                showScreen('teacher-screen');
+            } else {
+                alert("รหัสผ่านไม่ถูกต้อง!");
+                document.getElementById('teacher-pass').value = '';
+            }
+        }
+
+        // ฟังก์ชันลงทะเบียน
+        function handleRegister(e) {
+            e.preventDefault();
+            const selectedCat = document.getElementById('category').value;
+            currentStudent = {
+                fname: document.getElementById('fname').value,
+                lname: document.getElementById('lname').value,
+                classroom: document.getElementById('classroom').value,
+                stdNumber: document.getElementById('stdNumber').value,
+                categoryKey: selectedCat,
+                category: categoryNames[selectedCat],
+                score: 0,
+                date: new Date().toLocaleString('th-TH')
+            };
+            
+            document.getElementById('display-name').textContent = currentStudent.fname;
+            startGame();
+        }
+
+        // เริ่มเกม
+        function startGame() {
+            showScreen('game-screen');
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            matchedCount = 0;
+            timeLeft = 60;
+            document.getElementById('score').textContent = '0';
+            document.getElementById('time').textContent = timeLeft;
+            flippedCards = [];
+
+            const selectedEmojis = categories[currentStudent.categoryKey];
+
+            cards = [...selectedEmojis, ...selectedEmojis];
+            cards.sort(() => 0.5 - Math.random());
+
+            cards.forEach((emoji, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.classList.add('card');
+                cardElement.dataset.emoji = emoji;
+                cardElement.dataset.index = index;
+                
+                cardElement.innerHTML = `
+                    <div class="front"></div>
+                    <div class="back">${emoji}</div>
+                `;
+                cardElement.addEventListener('click', flipCard);
+                board.appendChild(cardElement);
+            });
+
+            clearInterval(timer);
+            timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('time').textContent = timeLeft;
+                if (timeLeft <= 0) endGame(false);
+            }, 1000);
+        }
+
+        // เปิดการ์ด
+        function flipCard() {
+            if (flippedCards.length >= 2 || this.classList.contains('flipped') || this.classList.contains('matched')) return;
+
+            this.classList.add('flipped');
+            flippedCards.push(this);
+
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        // ตรวจสอบการจับคู่
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            
+            if (card1.dataset.emoji === card2.dataset.emoji) {
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+                matchedCount++;
+                document.getElementById('score').textContent = matchedCount;
+                flippedCards = [];
+                
+                if (matchedCount === 10) endGame(true);
+            } else {
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    flippedCards = [];
+                }, 1000);
+            }
+        }
+
+        // จบเกม
+        function endGame(isWin) {
+            clearInterval(timer);
+            currentStudent.score = matchedCount;
+            saveData(currentStudent);
+
+            showScreen('end-screen');
+            document.getElementById('final-score').textContent = matchedCount;
+            document.getElementById('end-title').textContent = isWin ? 'ยินดีด้วย! คุณชนะแล้ว 🎉' : 'หมดเวลา! ⏱️';
+            document.getElementById('end-message').textContent = isWin ? 'คุณมีความจำที่ยอดเยี่ยมมาก' : 'พยายามใหม่อีกครั้งนะ!';
+        }
+
+        // บันทึกข้อมูลลง LocalStorage
+        function saveData(student) {
+            let students = JSON.parse(localStorage.getItem('memoryGameData')) || [];
+            students.push(student);
+            localStorage.setItem('memoryGameData', JSON.stringify(students));
+        }
+
+        // โหลดข้อมูลนักเรียนมาแสดง
+        function loadTeacherData() {
+            const tbody = document.getElementById('student-data');
+            tbody.innerHTML = '';
+            let students = JSON.parse(localStorage.getItem('memoryGameData')) || [];
+            
+            if (students.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">ยังไม่มีข้อมูลผู้เล่น</td></tr>';
+                return;
+            }
+
+            students.sort((a, b) => b.score - a.score);
+
+            students.forEach(std => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${std.fname} ${std.lname}</td>
+                    <td>${std.classroom}</td>
+                    <td>${std.stdNumber}</td>
+                    <td>${std.category || 'สัตว์โลกน่ารัก 🐶'}</td>
+                    <td>${std.score}/10</td>
+                    <td>${std.date}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ลบข้อมูลนักเรียนทั้งหมด (สำหรับครู)
+        function clearData() {
+            if (confirm("คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลทั้งหมด?")) {
+                localStorage.removeItem('memoryGameData');
+                loadTeacherData();
+            }
+        }
+    </script>
+</body>
+</html>
